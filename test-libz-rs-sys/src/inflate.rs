@@ -502,7 +502,7 @@ fn cover_wrap() {
 
     mem_limit(&mut strm, 0);
     ret = unsafe { inflateUndermine(&mut strm, 1) };
-    assert_eq!(ret, Z_OK);
+    assert_eq!(ret, Z_DATA_ERROR);
 
     let _ = unsafe { inflateMark(&strm) };
     ret = unsafe { inflateEnd(&mut strm) };
@@ -3694,5 +3694,34 @@ fn stored_block_trees_resumes_payload() {
         assert_eq!(stream.total_out, 2);
         assert_eq!(&output[..2], b"hi");
         assert_eq!(inflateEnd(stream), Z_OK);
+    });
+}
+
+#[test]
+fn undermine_keeps_distance_check() {
+    assert_eq_rs_ng!({
+        // Raw fixed-Huffman block whose first symbol is a match at distance 1, before any output.
+        let input = [0x03u8, 0x02, 0x00];
+        let mut output = [0u8; 16];
+        let mut stream = MaybeUninit::<z_stream>::zeroed();
+
+        assert_eq!(
+            inflateInit2_(stream.as_mut_ptr(), -15, VERSION, STREAM_SIZE),
+            Z_OK
+        );
+        let stream = stream.assume_init_mut();
+
+        let undermine = (inflateUndermine(stream, 1), inflateUndermine(stream, -1));
+
+        stream.next_in = input.as_ptr() as *mut u8;
+        stream.avail_in = input.len() as u32;
+        stream.next_out = output.as_mut_ptr();
+        stream.avail_out = output.len() as u32;
+
+        let ret = inflate(stream, Z_FINISH);
+        let msg = CStr::from_ptr(stream.msg).to_owned();
+        assert_eq!(inflateEnd(stream), Z_OK);
+
+        (undermine, ret, msg)
     });
 }

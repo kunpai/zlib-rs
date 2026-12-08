@@ -2728,9 +2728,9 @@ pub unsafe fn copy<'a>(
 }
 
 pub fn undermine(stream: &mut InflateStream, subvert: i32) -> ReturnCode {
-    stream.state.flags.update(Flags::SANE, (!subvert) != 0);
+    let _ = (stream, subvert);
 
-    ReturnCode::Ok
+    ReturnCode::DataError
 }
 
 /// Configures whether the checksum is calculated and checked.
